@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import 'global-jsdom/register';
 import fonts, { _resetGetAllFonts, _resetLoadedFonts } from './fonts.ts';
 import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
+import logger from './logger.ts';
 import { MockFontFace } from '../setupTests.ts';
 
 globalThis.FontFace = MockFontFace as unknown as typeof FontFace;
@@ -142,9 +143,6 @@ ascent-override: 90%;
         const result = await fonts.loadFont('Subsets', definition);
         assert.ok(result);
         const original = result.configs.map(config => config.font);
-        await original[0].load();
-        await t.waitFor(() => assert.equal(testChannelReceives.length, 1));
-        testChannelReceives = [];
         (original[3] as unknown as MockFontFace).status = 'loading';
         const add = t.mock.method(document.fonts, 'add');
         const remove = t.mock.method(document.fonts, 'delete');
@@ -167,12 +165,57 @@ ascent-override: 90%;
         for (const index of [0, 2, 3]) assert.strictEqual(result.configs[index].font, original[index]);
         assert.equal(result.displayName, definition.displayName);
         assert.equal(result.url, definition.url);
+
         await result.configs[1].font.load();
         await t.waitFor(() => assert.equal(testChannelReceives.length, 1));
         assert.partialDeepStrictEqual(testChannelReceives[0], {
             event: 'LOAD_REMOTE_FONT',
             data: { family: 'Subsets', definition },
         });
+
+        await original[0].load();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        assert.equal(testChannelReceives.length, 1);
+    });
+
+    it('Deduplicates concurrent first-time loadFont calls for the same family', async t => {
+        t.mock.method(global, 'fetch', async () => ({
+            json: async () => ({
+                Shared: {
+                    configs: [[{ source: "url('/a.woff2')" }, { source: "url('/b.woff2')" }]],
+                },
+            }),
+        }));
+        const add = t.mock.method(document.fonts, 'add');
+
+        const [first, second] = await Promise.all([fonts.loadFont('Shared'), fonts.loadFont('Shared')]);
+        assert.strictEqual(first, second);
+        assert.equal(add.mock.callCount(), 2);
+    });
+
+    it('Warns once in getFontCSS only when a subset is loading or failed', async t => {
+        t.mock.method(global, 'fetch', async () => ({
+            blob: async () => new window.Blob(['MOCKED'], { type: 'font/woff2' }),
+        }));
+        const warn = t.mock.method(logger, 'warn');
+        const result = await fonts.loadFont('OnDemand', {
+            configs: [
+                [
+                    { source: "url('/a.woff2')", descriptors: { unicodeRange: 'U+0020-007E' } },
+                    { source: "url('/b.woff2')", descriptors: { unicodeRange: 'U+4E00-4FFF' } },
+                    { source: "url('/c.woff2')", descriptors: { unicodeRange: 'U+5000-57FF' } },
+                ],
+            ],
+        });
+        await result?.configs[0].font.load();
+
+        await fonts.getFontCSS('OnDemand');
+        assert.equal(warn.mock.callCount(), 0);
+
+        (result!.configs[1].font as unknown as MockFontFace).status = 'loading';
+        (result!.configs[2].font as unknown as MockFontFace).status = 'error';
+        await fonts.getFontCSS('OnDemand');
+        assert.equal(warn.mock.callCount(), 1);
     });
 
     it('Can broadcast remote font loaded event', async t => {
