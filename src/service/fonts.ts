@@ -25,7 +25,6 @@ type LoadedFont = Omit<FontFaceDefinition, 'configs'> & {
 // store
 let loadedFonts: Record<string, LoadedFont> = {};
 const pendingLoads = new Map<string, Promise<undefined | LoadedFont>>();
-const remoteFontLoadedCallbacks = new WeakMap<LoadedFont, () => void>();
 const getLoadedFonts = () => loadedFonts;
 export const _resetLoadedFonts = () => {
     loadedFonts = {};
@@ -59,17 +58,18 @@ const cssFontDescriptorNames: Record<string, string> = {
     featureSettings: 'font-feature-settings',
     variationSettings: 'font-variation-settings',
 };
-const getCssFontFaceRule = (family: string, config: FontFaceConfig) => `@font-face {
-    font-family: '${family}';
-    src: ${config.source};
-    ${Object.entries(config.descriptors ?? {})
-        .map(([key, value]) => {
+const getCssFontFaceRule = (family: string, config: FontFaceConfig) => {
+    const declarations = [
+        `font-family: '${family}';`,
+        `src: ${config.source};`,
+        ...Object.entries(config.descriptors ?? {}).map(([key, value]) => {
             const descriptor =
                 cssFontDescriptorNames[key] ?? key.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`);
             return `${descriptor}: ${value};`;
-        })
-        .join('\n')}
-}`;
+        }),
+    ];
+    return `@font-face {\n${declarations.map(line => `    ${line}`).join('\n')}\n}`;
+};
 
 const createGetAllFontsPromise = () =>
     createCachedPromise(() =>
@@ -123,18 +123,7 @@ const loadMultipleFontFaces = async (
 const loadFont = async (family: string, definition?: FontFaceDefinition): Promise<undefined | LoadedFont> => {
     if (family in loadedFonts) {
         // use PostScript name as family name to avoid font-weight conflict
-        const loadedFont = loadedFonts[family];
-        const onRemoteLoaded = remoteFontLoadedCallbacks.get(loadedFont);
-        for (const config of loadedFont.configs) {
-            if (isLocalFont(config) || config.font.status !== 'error') continue;
-            const font = new FontFace(family, config.source, config.descriptors);
-            // Register remote replacements without downloading unused Unicode subsets.
-            font.loaded.then(onRemoteLoaded, error => logger.warn(`Failed to load remote font ${family}`, error));
-            document.fonts.add(font);
-            document.fonts.delete(config.font);
-            config.font = font;
-        }
-        return loadedFont;
+        return loadedFonts[family];
     }
 
     const pending = pendingLoads.get(family);
@@ -153,10 +142,7 @@ const loadFont = async (family: string, definition?: FontFaceDefinition): Promis
             }
         }
 
-        let broadcasted = false;
         const onRemoteLoaded = () => {
-            if (broadcasted) return;
-            broadcasted = true;
             broadcastRemoteFontLoaded(family, parsedDefinition);
         };
         for (const config of parsedDefinition.configs) {
@@ -168,7 +154,6 @@ const loadFont = async (family: string, definition?: FontFaceDefinition): Promis
 
         const font = loadedFonts[family];
         if (font) {
-            remoteFontLoadedCallbacks.set(font, onRemoteLoaded);
             font.displayName = parsedDefinition.displayName;
             font.url = parsedDefinition.url;
             return font;
