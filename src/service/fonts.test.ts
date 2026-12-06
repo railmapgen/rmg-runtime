@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import 'global-jsdom/register';
 import fonts, { _resetGetAllFonts, _resetLoadedFonts } from './fonts.ts';
 import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
+import logger from './logger.ts';
 import { MockFontFace } from '../setupTests.ts';
 
 globalThis.FontFace = MockFontFace as unknown as typeof FontFace;
@@ -11,6 +12,7 @@ if (!document.fonts) {
     // @ts-ignore
     document.fonts = {
         add: () => {},
+        delete: () => {},
     };
 }
 
@@ -92,7 +94,18 @@ describe('Fonts', () => {
         const result = await fonts.loadFont('GenYoMin', {
             configs: [
                 [
-                    { source: "url('/path/to/font1')", descriptors: { unicodeRange: 'U+4E00-4FFF' } },
+                    {
+                        source: "url('/path/to/font1')",
+                        descriptors: {
+                            unicodeRange: 'U+4E00-4FFF',
+                            weight: '400 700',
+                            style: 'normal',
+                            display: 'swap',
+                            featureSettings: '"kern" 1',
+                            variationSettings: '"wght" 600',
+                            ascentOverride: '90%',
+                        },
+                    },
                     { source: "url('/path/to/font2')", descriptors: { unicodeRange: 'U+5000-57FF' } },
                 ],
             ],
@@ -107,9 +120,78 @@ describe('Fonts', () => {
             `@font-face {
     font-family: 'GenYoMin';
     src: url('data:font/woff2;base64,TU9DS0VE');
-    unicodeRange: U+4E00-4FFF;
+    unicode-range: U+4E00-4FFF;
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+    font-feature-settings: "kern" 1;
+    font-variation-settings: "wght" 600;
+    ascent-override: 90%;
 }`
         );
+
+        await fonts.loadFont('Arial', { configs: [{ source: 'local(Arial)' }] });
+        const localCss = await fonts.getFontCSS('Arial');
+        assert.equal(
+            localCss,
+            `@font-face {
+    font-family: 'Arial';
+    src: local(Arial);
+}`
+        );
+    });
+
+    it('Logs a warning instead of rejecting unhandled when remote font loading fails', async t => {
+        const warn = t.mock.method(logger, 'warn');
+        const result = await fonts.loadFont('Broken', {
+            configs: [{ source: "url('/broken.woff2')" }],
+        });
+        assert.ok(result);
+
+        const failed = result.configs[0].font as unknown as MockFontFace;
+        failed.status = 'error';
+        failed.loadingRejecter!('NetworkError');
+        await t.waitFor(() => assert.equal(warn.mock.callCount(), 1));
+    });
+
+    it('Deduplicates concurrent first-time loadFont calls for the same family', async t => {
+        t.mock.method(global, 'fetch', async () => ({
+            json: async () => ({
+                Shared: {
+                    configs: [[{ source: "url('/a.woff2')" }, { source: "url('/b.woff2')" }]],
+                },
+            }),
+        }));
+        const add = t.mock.method(document.fonts, 'add');
+
+        const [first, second] = await Promise.all([fonts.loadFont('Shared'), fonts.loadFont('Shared')]);
+        assert.strictEqual(first, second);
+        assert.equal(add.mock.callCount(), 2);
+    });
+
+    it('Warns once in getFontCSS only when a subset is loading or failed', async t => {
+        t.mock.method(global, 'fetch', async () => ({
+            blob: async () => new window.Blob(['MOCKED'], { type: 'font/woff2' }),
+        }));
+        const warn = t.mock.method(logger, 'warn');
+        const result = await fonts.loadFont('OnDemand', {
+            configs: [
+                [
+                    { source: "url('/a.woff2')", descriptors: { unicodeRange: 'U+0020-007E' } },
+                    { source: "url('/b.woff2')", descriptors: { unicodeRange: 'U+4E00-4FFF' } },
+                    { source: "url('/c.woff2')", descriptors: { unicodeRange: 'U+5000-57FF' } },
+                ],
+            ],
+        });
+        await result?.configs[0].font.load();
+
+        await fonts.getFontCSS('OnDemand');
+        assert.equal(warn.mock.callCount(), 0);
+
+        (result!.configs[1].font as unknown as MockFontFace).status = 'loading';
+        (result!.configs[2].font as unknown as MockFontFace).status = 'error';
+        await fonts.getFontCSS('OnDemand');
+        assert.equal(warn.mock.callCount(), 1);
     });
 
     it('Can broadcast remote font loaded event', async t => {
