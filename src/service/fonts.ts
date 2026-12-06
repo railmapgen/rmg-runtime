@@ -24,6 +24,8 @@ type LoadedFont = Omit<FontFaceDefinition, 'configs'> & {
 
 // store
 let loadedFonts: Record<string, LoadedFont> = {};
+// Deduplicates concurrent first-time loadFont() calls while getAllFonts() is still pending,
+// preventing duplicate FontFace registrations in document.fonts.
 const pendingLoads = new Map<string, Promise<undefined | LoadedFont>>();
 const getLoadedFonts = () => loadedFonts;
 export const _resetLoadedFonts = () => {
@@ -49,6 +51,7 @@ const getFontFaceUrl = (config: FontFaceConfig) => {
     }
     return new URL(path, window.location.href);
 };
+// Map JS FontFaceDescriptors keys to valid CSS @font-face descriptor names.
 const cssFontDescriptorNames: Record<string, string> = {
     style: 'font-style',
     weight: 'font-weight',
@@ -89,6 +92,7 @@ const loadSingleFontFace = async (
         if (isLocalFont(config)) {
             await font.load();
         } else {
+            // Remote faces download lazily on demand; handle rejections to avoid unhandled promise errors.
             font.loaded.then(onRemoteLoaded, error => logger.warn(`Failed to load remote font ${family}`, error));
         }
         document.fonts.add(font);
@@ -112,6 +116,7 @@ const loadMultipleFontFaces = async (
     const fonts: LoadedFont['configs'] = [];
     configs.forEach(config => {
         const font = new FontFace(family, config.source, config.descriptors);
+        // Handle remote load failures without forcing immediate download of unused subsets.
         font.loaded.then(onRemoteLoaded, error => logger.warn(`Failed to load remote font ${family}`, error));
         document.fonts.add(font);
         fonts.push({ ...config, font });
@@ -171,6 +176,7 @@ const getFontCSS = async (family: string) => {
     if (!fonts) {
         throw new Error(`Font family ${family} is not loaded`);
     }
+    // Embed only faces the browser actually loaded; unused Unicode-range shards stay 'unloaded' normally.
     const loadedConfigs = fonts.configs.filter(font => font.font.status === 'loaded');
     if (fonts.configs.some(font => font.font.status === 'loading' || font.font.status === 'error')) {
         logger.warn(`Font family ${family} is not loaded completely. Some FontFaceRules may be missing`);
