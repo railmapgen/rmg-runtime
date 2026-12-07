@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import 'global-jsdom/register';
-import fonts, { _resetGetAllFonts, _resetLoadedFonts } from './fonts.ts';
+import fonts, { _resetFonts } from './fonts.ts';
 import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
 import logger from './logger.ts';
 import { MockFontFace } from '../setupTests.ts';
@@ -26,8 +26,7 @@ describe('Fonts', () => {
     });
 
     afterEach(() => {
-        _resetLoadedFonts();
-        _resetGetAllFonts();
+        _resetFonts();
         testChannel.close();
         testChannelReceives = [];
     });

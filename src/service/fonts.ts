@@ -28,10 +28,6 @@ let loadedFonts: Record<string, LoadedFont> = {};
 // preventing duplicate FontFace registrations in document.fonts.
 const pendingLoads = new Map<string, Promise<undefined | LoadedFont>>();
 const getLoadedFonts = () => loadedFonts;
-export const _resetLoadedFonts = () => {
-    loadedFonts = {};
-    pendingLoads.clear();
-};
 
 // broadcast
 const LOAD_REMOTE_FONT = 'LOAD_REMOTE_FONT';
@@ -79,8 +75,16 @@ const createGetAllFontsPromise = () =>
         fetch('/fonts/config.json').then(res => res.json() as Promise<Record<string, FontFaceDefinition>>)
     );
 
-let getAllFonts = createGetAllFontsPromise();
-export const _resetGetAllFonts = () => (getAllFonts = createGetAllFontsPromise());
+let getAllFontsPromise = createGetAllFontsPromise();
+const getAllFonts = (reload?: boolean) => getAllFontsPromise(reload);
+
+// Test-only helper to clear module-level font caches between unit tests so cases stay isolated.
+// Not exposed on the public rmgRuntime API.
+export const _resetFonts = () => {
+    loadedFonts = {};
+    pendingLoads.clear();
+    getAllFontsPromise = createGetAllFontsPromise();
+};
 
 const loadSingleFontFace = async (
     family: string,
