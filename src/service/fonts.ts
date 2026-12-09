@@ -24,8 +24,10 @@ type LoadedFont = Omit<FontFaceDefinition, 'configs'> & {
 
 // store
 let loadedFonts: Record<string, LoadedFont> = {};
+// Deduplicates concurrent first-time loadFont() calls while getAllFonts() is still pending,
+// preventing duplicate FontFace registrations in document.fonts.
+const pendingLoads = new Map<string, Promise<undefined | LoadedFont>>();
 const getLoadedFonts = () => loadedFonts;
-export const _resetLoadedFonts = () => (loadedFonts = {});
 
 // broadcast
 const LOAD_REMOTE_FONT = 'LOAD_REMOTE_FONT';
@@ -45,21 +47,44 @@ const getFontFaceUrl = (config: FontFaceConfig) => {
     }
     return new URL(path, window.location.href);
 };
-const getCssFontFaceRule = (family: string, config: FontFaceConfig) => `@font-face {
-    font-family: '${family}';
-    src: ${config.source};
-    ${Object.entries(config.descriptors ?? {})
-        .map(([k, v]) => `${k}: ${v};`)
-        .join('\n')}
-}`;
+// Map JS FontFaceDescriptors keys to valid CSS @font-face descriptor names.
+const cssFontDescriptorNames: Record<string, string> = {
+    style: 'font-style',
+    weight: 'font-weight',
+    stretch: 'font-stretch',
+    variant: 'font-variant',
+    display: 'font-display',
+    featureSettings: 'font-feature-settings',
+    variationSettings: 'font-variation-settings',
+};
+const getCssFontFaceRule = (family: string, config: FontFaceConfig) => {
+    const declarations = [
+        `font-family: '${family}';`,
+        `src: ${config.source};`,
+        ...Object.entries(config.descriptors ?? {}).map(([key, value]) => {
+            const descriptor =
+                cssFontDescriptorNames[key] ?? key.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`);
+            return `${descriptor}: ${value};`;
+        }),
+    ];
+    return `@font-face {\n${declarations.map(line => `    ${line}`).join('\n')}\n}`;
+};
 
 const createGetAllFontsPromise = () =>
     createCachedPromise(() =>
         fetch('/fonts/config.json').then(res => res.json() as Promise<Record<string, FontFaceDefinition>>)
     );
 
-let getAllFonts = createGetAllFontsPromise();
-export const _resetGetAllFonts = () => (getAllFonts = createGetAllFontsPromise());
+let getAllFontsPromise = createGetAllFontsPromise();
+const getAllFonts = (reload?: boolean) => getAllFontsPromise(reload);
+
+// Test-only helper to clear module-level font caches between unit tests so cases stay isolated.
+// Not exposed on the public rmgRuntime API.
+export const _resetFonts = () => {
+    loadedFonts = {};
+    pendingLoads.clear();
+    getAllFontsPromise = createGetAllFontsPromise();
+};
 
 const loadSingleFontFace = async (
     family: string,
@@ -71,7 +96,8 @@ const loadSingleFontFace = async (
         if (isLocalFont(config)) {
             await font.load();
         } else {
-            font.loaded.then(onRemoteLoaded);
+            // Remote faces download lazily on demand; handle rejections to avoid unhandled promise errors.
+            font.loaded.then(onRemoteLoaded, error => logger.warn(`Failed to load remote font ${family}`, error));
         }
         document.fonts.add(font);
         loadedFonts[family] = { configs: [{ ...config, font }] };
@@ -94,7 +120,8 @@ const loadMultipleFontFaces = async (
     const fonts: LoadedFont['configs'] = [];
     configs.forEach(config => {
         const font = new FontFace(family, config.source, config.descriptors);
-        font.loaded.then(onRemoteLoaded);
+        // Handle remote load failures without forcing immediate download of unused subsets.
+        font.loaded.then(onRemoteLoaded, error => logger.warn(`Failed to load remote font ${family}`, error));
         document.fonts.add(font);
         fonts.push({ ...config, font });
     });
@@ -108,36 +135,44 @@ const loadFont = async (family: string, definition?: FontFaceDefinition): Promis
         return loadedFonts[family];
     }
 
-    let parsedDefinition: FontFaceDefinition;
-    if (definition) {
-        parsedDefinition = definition;
-    } else {
-        try {
-            parsedDefinition = (await getAllFonts())[family];
-        } catch (e) {
-            const reason = e instanceof Error ? ' due to ' + e.message : '';
-            throw new Error('Unable to load font definition of ' + family + reason, { cause: e });
+    const pending = pendingLoads.get(family);
+    if (pending) return pending;
+
+    const task = (async () => {
+        let parsedDefinition: FontFaceDefinition;
+        if (definition) {
+            parsedDefinition = definition;
+        } else {
+            try {
+                parsedDefinition = (await getAllFonts())[family];
+            } catch (e) {
+                const reason = e instanceof Error ? ' due to ' + e.message : '';
+                throw new Error('Unable to load font definition of ' + family + reason, { cause: e });
+            }
         }
-    }
 
-    const onRemoteLoaded = () => {
-        broadcastRemoteFontLoaded(family, parsedDefinition);
-    };
-    for (const config of parsedDefinition.configs) {
-        const result = Array.isArray(config)
-            ? await loadMultipleFontFaces(family, config, onRemoteLoaded)
-            : await loadSingleFontFace(family, config, onRemoteLoaded);
-        if (result) break;
-    }
+        const onRemoteLoaded = () => {
+            broadcastRemoteFontLoaded(family, parsedDefinition);
+        };
+        for (const config of parsedDefinition.configs) {
+            const result = Array.isArray(config)
+                ? await loadMultipleFontFaces(family, config, onRemoteLoaded)
+                : await loadSingleFontFace(family, config, onRemoteLoaded);
+            if (result) break;
+        }
 
-    const font = loadedFonts[family];
-    if (font) {
-        font.displayName = parsedDefinition.displayName;
-        font.url = parsedDefinition.url;
-        return loadedFonts[family];
-    } else {
-        return;
-    }
+        const font = loadedFonts[family];
+        if (font) {
+            font.displayName = parsedDefinition.displayName;
+            font.url = parsedDefinition.url;
+            return font;
+        }
+        return undefined;
+    })().finally(() => {
+        pendingLoads.delete(family);
+    });
+    pendingLoads.set(family, task);
+    return task;
 };
 
 const getFontCSS = async (family: string) => {
@@ -145,24 +180,21 @@ const getFontCSS = async (family: string) => {
     if (!fonts) {
         throw new Error(`Font family ${family} is not loaded`);
     }
+    // Embed only faces the browser actually loaded; unused Unicode-range shards stay 'unloaded' normally.
+    const loadedConfigs = fonts.configs.filter(font => font.font.status === 'loaded');
+    if (fonts.configs.some(font => font.font.status === 'loading' || font.font.status === 'error')) {
+        logger.warn(`Font family ${family} is not loaded completely. Some FontFaceRules may be missing`);
+    }
     const rules = await Promise.all(
-        fonts.configs
-            .filter(font => {
-                const isLoaded = font.font.status === 'loaded';
-                if (!isLoaded) {
-                    logger.warn(`Font family ${family} is not loaded completely. Some FontFaceRules may be missing`);
-                }
-                return isLoaded;
-            })
-            .map(async font => {
-                if (isLocalFont(font)) {
-                    return getCssFontFaceRule(family, font);
-                }
-                const url = getFontFaceUrl(font);
-                const fontResp = await fetch(url);
-                const fontDataUri = await readBlobAsDataURL(await fontResp.blob());
-                return getCssFontFaceRule(family, { ...font, source: `url('${fontDataUri}')` });
-            })
+        loadedConfigs.map(async font => {
+            if (isLocalFont(font)) {
+                return getCssFontFaceRule(family, font);
+            }
+            const url = getFontFaceUrl(font);
+            const fontResp = await fetch(url);
+            const fontDataUri = await readBlobAsDataURL(await fontResp.blob());
+            return getCssFontFaceRule(family, { ...font, source: `url('${fontDataUri}')` });
+        })
     );
     return rules.join('\n\n');
 };
