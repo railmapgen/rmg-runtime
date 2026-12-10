@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import 'global-jsdom/register';
-import fonts, { _resetFonts } from './fonts.ts';
+import { createFontService } from './fonts.ts';
 import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
 import logger from './logger.ts';
 import { MockFontFace } from '../setupTests.ts';
@@ -17,16 +17,17 @@ if (!document.fonts) {
 }
 
 describe('Fonts', () => {
+    let fonts: ReturnType<typeof createFontService>;
     let testChannel: BroadcastChannel;
     let testChannelReceives: unknown[] = [];
 
     beforeEach(() => {
+        fonts = createFontService();
         testChannel = new BroadcastChannel(RMG_RUNTIME_CHANNEL_NAME);
         testChannel.onmessage = ev => testChannelReceives.push(ev.data);
     });
 
     afterEach(() => {
-        _resetFonts();
         testChannel.close();
         testChannelReceives = [];
     });
@@ -204,5 +205,55 @@ describe('Fonts', () => {
             event: 'LOAD_REMOTE_FONT',
             data: { family: 'GenYoMin' },
         });
+    });
+
+    it('Skips empty font face arrays and falls back to subsequent options', async t => {
+        const add = t.mock.method(document.fonts, 'add');
+
+        const emptyResult = await fonts.loadFont('Empty', {
+            configs: [[]],
+        });
+        assert.equal(emptyResult, undefined);
+        assert.equal(add.mock.callCount(), 0);
+
+        const fallbackResult = await fonts.loadFont('Arial', {
+            configs: [[], { source: 'local(Arial)' }],
+        });
+        assert.equal(fallbackResult?.configs.length, 1);
+        assert.equal(fallbackResult?.configs[0].source, 'local(Arial)');
+        assert.equal(add.mock.callCount(), 1);
+    });
+
+    it('Does not partially register fonts when constructing a multi-face config throws', async t => {
+        const warn = t.mock.method(logger, 'warn');
+        const add = t.mock.method(document.fonts, 'add');
+        let constructorCalls = 0;
+
+        class PartiallyFailingFontFace extends MockFontFace {
+            constructor(family: string) {
+                constructorCalls += 1;
+                if (constructorCalls === 2) {
+                    throw new Error('Invalid FontFace');
+                }
+                super(family);
+            }
+        }
+
+        globalThis.FontFace = PartiallyFailingFontFace as unknown as typeof FontFace;
+        try {
+            const result = await fonts.loadFont('Fallback', {
+                configs: [
+                    [{ source: "url('/a.woff2')" }, { source: "url('/b.woff2')" }],
+                    { source: "url('/fallback.woff2')" },
+                ],
+            });
+
+            assert.equal(warn.mock.callCount(), 1);
+            assert.equal(add.mock.callCount(), 1);
+            assert.equal(result?.configs.length, 1);
+            assert.equal(result?.configs[0].source, "url('/fallback.woff2')");
+        } finally {
+            globalThis.FontFace = MockFontFace as unknown as typeof FontFace;
+        }
     });
 });
