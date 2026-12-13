@@ -8,18 +8,19 @@
     "license": "GPL-3.0-only",
     "type": "module",
     "peerDependencies": {
-        "i18next": "^26.7.2"
+        "i18next": "^27.2.12"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@types/node": "^24.19.5",
+        "@types/node": "^26.6.12",
         "eslint": "^10.17.0",
         "eslint-plugin-prettier": "^5.5.7",
         "global-jsdom": "^31.0.0",
-        "i18next": "^26.7.2",
+        "i18next": "^27.2.12",
         "jsdom": "^31.3.0",
         "prettier": "^3.10.2",
         "tsdown": "^0.23.10",
+        "tsx": "^4.23.16",
         "typedoc": "^0.28.20",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.75.0",
@@ -30,7 +31,7 @@
         "build:package": "tsc && tsdown src/index.ts src/util/index.ts",
         "build:docs": "typedoc --tsconfig tsconfig.prod.json",
         "build": "npm run build:package && npm run build:docs",
-        "test": "node --experimental-transform-types --test-force-exit --test",
+        "test": "node --import=tsx --test-force-exit --test",
         "lint": "eslint ./src",
         "lint:fix": "eslint ./src --fix"
     },
