@@ -19,7 +19,11 @@ const resolveAppName = (appName?: string): string => {
 };
 
 const normalizeApiUrl = (apiUrl: string): string => {
-    return apiUrl.replace(/\/+$/, '');
+    let end = apiUrl.length;
+    while (end > 0 && apiUrl[end - 1] === '/') {
+        end -= 1;
+    }
+    return apiUrl.slice(0, end);
 };
 
 const readTokenFromStorage = (): string | undefined => {
