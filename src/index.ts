@@ -10,6 +10,7 @@ import fonts from './service/fonts';
 import searchEngine from './service/search-engine';
 import fancyLogger from './service/logger';
 import notifications from './service/notifications';
+import saves from './service/saves';
 import { waitForMs } from './util';
 
 let initialised = false;
@@ -113,6 +114,20 @@ const rmgRuntime = {
     // notifications
     sendNotification: notifications.sendNotification,
     onNewNotification: notifications.onNewNotification,
+
+    // saves
+    saves: {
+        configure: saves.configure,
+        getSaveList: saves.getSaveList,
+        getSave: saves.getSave,
+        createSave: saves.createSave,
+        updateSave: saves.updateSave,
+        renameSave: saves.renameSave,
+        deleteSave: saves.deleteSave,
+        createShare: saves.createShare,
+        deleteShare: saves.deleteShare,
+        getShare: saves.getShare,
+    },
 };
 
 init().then();

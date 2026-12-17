@@ -48,3 +48,11 @@ export const intToRGB = (i: number): string => {
 
     return '#' + '00000'.substring(0, 6 - c.length) + c;
 };
+
+export const createHash = async (data: string, algorithm: AlgorithmIdentifier = 'SHA-256'): Promise<string> => {
+    const encoder = new TextEncoder();
+    const encodedData = encoder.encode(data);
+    const hashBuffer = await globalThis.crypto.subtle.digest(algorithm, encodedData);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
+};
