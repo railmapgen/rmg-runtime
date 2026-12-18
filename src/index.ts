@@ -10,6 +10,8 @@ import fonts from './service/fonts';
 import searchEngine from './service/search-engine';
 import fancyLogger from './service/logger';
 import notifications from './service/notifications';
+import tauri from './service/tauri';
+import download from './service/download';
 import { waitForMs } from './util';
 
 let initialised = false;
@@ -113,6 +115,13 @@ const rmgRuntime = {
     // notifications
     sendNotification: notifications.sendNotification,
     onNewNotification: notifications.onNewNotification,
+
+    // tauri
+    isTauri: tauri.isTauri,
+
+    // download
+    downloadAs: download.downloadAs,
+    downloadBlobAs: download.downloadBlobAs,
 };
 
 init().then();
