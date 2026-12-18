@@ -61,6 +61,8 @@ const rmgRuntime = {
 
     // event
     event: eventLogger.customEvent,
+    setUserId: eventLogger.setUserId,
+    setUserProperties: eventLogger.setUserProperties,
 
     // frame
     isStandaloneWindow: frame.isStandaloneWindow,

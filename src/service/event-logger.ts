@@ -1,6 +1,6 @@
-import config from './config';
-import { RmgEnv } from '../util/rmg-types';
-import logger from './logger';
+import config from './config.ts';
+import { RmgEnv } from '../util/rmg-types.ts';
+import logger from './logger.ts';
 
 declare global {
     interface Window {
@@ -25,9 +25,19 @@ function gtag(...args: unknown[]) {
     }
 }
 
+export type UserPropertyValue = string | number | boolean | null;
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const customEvent = (type: string, data: Record<string, any> = {}) => {
     gtag('event', type, data);
+};
+
+const setUserId = (userId: string | null) => {
+    gtag('set', { user_id: userId });
+};
+
+const setUserProperties = (properties: Record<string, UserPropertyValue>) => {
+    gtag('set', 'user_properties', properties);
 };
 
 const init = () => {
@@ -42,4 +52,4 @@ const init = () => {
     });
 };
 
-export default { init, customEvent };
+export default { init, customEvent, setUserId, setUserProperties };
