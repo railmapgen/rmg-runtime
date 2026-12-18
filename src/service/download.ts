@@ -1,32 +1,6 @@
-type TauriInvoke = <T = unknown>(
-    cmd: string,
-    args?: unknown,
-    options?: { headers?: Record<string, string> }
-) => Promise<T>;
-
-interface TauriGlobal {
-    core?: {
-        invoke?: TauriInvoke;
-    };
-}
+import { getTauriInvoke } from './tauri.ts';
 
 export const MAX_EXPORT_CHUNK_SIZE = 1024 * 1024;
-
-const getTauriInvoke = (): TauriInvoke | undefined => {
-    const getters: Array<() => Window | null> = [() => window, () => window.top, () => window.parent];
-    for (const getTarget of getters) {
-        try {
-            const target = getTarget() as (Window & { __TAURI__?: TauriGlobal }) | null;
-            const core = target?.__TAURI__?.core;
-            if (typeof core?.invoke === 'function') {
-                return (cmd, args, options) => core.invoke!(cmd, args, options);
-            }
-        } catch {
-            // Cross-origin frame access is blocked; ignore and check next candidate.
-        }
-    }
-    return undefined;
-};
 
 const isUnsupportedExportCommandError = (error: unknown): boolean => {
     const message = error instanceof Error ? error.message : String(error);
