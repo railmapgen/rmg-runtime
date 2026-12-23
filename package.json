@@ -14,13 +14,13 @@
         "@biomejs/biome": "2.6.12",
         "@types/node": "^26.6.12",
         "global-jsdom": "^31.0.0",
-        "i18next": "^27.2.12",
+        "i18next": "^27.2.16",
         "jsdom": "^31.3.0",
-        "tsdown": "^0.23.10",
+        "tsdown": "^0.23.11",
         "tsx": "^4.23.16",
         "typedoc": "^0.28.20",
         "typescript": "^6.0.3",
-        "vite": "^8.4.2"
+        "vite": "^8.4.5"
     },
     "scripts": {
         "dev": "vite --host",

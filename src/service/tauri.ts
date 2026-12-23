@@ -16,8 +16,9 @@ export const getTauriInvoke = (): TauriInvoke | undefined => {
         try {
             const target = getTarget() as (Window & { __TAURI__?: TauriGlobal }) | null;
             const core = target?.__TAURI__?.core;
-            if (typeof core?.invoke === 'function') {
-                return (cmd, args, options) => core.invoke!(cmd, args, options);
+            const invoke = core?.invoke;
+            if (typeof invoke === 'function') {
+                return (cmd, args, options) => invoke(cmd, args, options);
             }
         } catch {
             // Cross-origin frame access is blocked; ignore and check next candidate.
