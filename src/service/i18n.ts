@@ -1,6 +1,6 @@
-import i18n, { i18n as II18n, Module, Newable, NewableModule, Resource } from 'i18next';
-import settings from './settings';
+import i18n, { type i18n as II18n, type Module, type Newable, type NewableModule, type Resource } from 'i18next';
 import logger from './logger';
+import settings from './settings';
 
 let i18nInstance: II18n;
 
@@ -17,10 +17,6 @@ export class I18nBuilder {
     _lng: string | undefined = undefined;
     readonly _defaultResources: Resource = {};
     readonly _resources: Resource = {};
-
-    constructor() {
-        // do nothing
-    }
 
     use<T extends Module>(module: T | NewableModule<T> | Newable<T>): I18nBuilder {
         i18n.use(module);

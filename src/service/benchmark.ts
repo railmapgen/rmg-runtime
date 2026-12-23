@@ -1,15 +1,15 @@
 import config from './config';
 
-const moduleStartTime = new Date().getTime();
+const moduleStartTime = Date.now();
 
 function getMsSinceStartUp(): number {
     const component = config.getComponent();
-    const componentStartTime = window.localStorage.getItem(component + '__startTime');
+    const componentStartTime = window.localStorage.getItem(`${component}__startTime`);
 
     if (componentStartTime === null) {
-        return new Date().getTime() - moduleStartTime;
+        return Date.now() - moduleStartTime;
     } else {
-        return new Date().getTime() - Number(componentStartTime);
+        return Date.now() - Number(componentStartTime);
     }
 }
 

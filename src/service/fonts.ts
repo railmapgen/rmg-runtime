@@ -1,6 +1,6 @@
+import type { ChannelEventHandler } from '../util/types';
 import { createCachedPromise, readBlobAsDataURL } from '../util/util.ts';
 import channel from './channel.ts';
-import type { ChannelEventHandler } from '../util/types';
 import logger from './logger.ts';
 
 type FontFaceConfig = {
@@ -36,7 +36,7 @@ const isLocalFont = (config: FontFaceConfig) => config.source.startsWith('local'
 const getFontFaceUrl = (config: FontFaceConfig) => {
     const path = config.source.match(/url\(['"](\S+)['"]\)/)?.[1];
     if (!path) {
-        throw new Error('Invalid URL in source ' + config.source);
+        throw new Error(`Invalid URL in source ${config.source}`);
     }
     return new URL(path, window.location.href);
 };
@@ -133,8 +133,8 @@ export const createFontService = () => {
                 try {
                     parsedDefinition = (await getAllFonts())[family];
                 } catch (e) {
-                    const reason = e instanceof Error ? ' due to ' + e.message : '';
-                    throw new Error('Unable to load font definition of ' + family + reason, { cause: e });
+                    const reason = e instanceof Error ? ` due to ${e.message}` : '';
+                    throw new Error(`Unable to load font definition of ${family}${reason}`, { cause: e });
                 }
             }
 

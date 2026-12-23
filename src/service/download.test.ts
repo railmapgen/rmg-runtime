@@ -1,5 +1,5 @@
-import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
 import 'global-jsdom/register';
 import { downloadAs, downloadBlobAs, MAX_EXPORT_CHUNK_SIZE } from './download.ts';
 

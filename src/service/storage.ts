@@ -1,5 +1,5 @@
-import config from './config.ts';
 import { UNKNOWN_COMPONENT } from '../util/constant.ts';
+import config from './config.ts';
 import logger from './logger.ts';
 
 type StorageEventHandler = (value: string | null) => void;
@@ -17,7 +17,9 @@ const getPrefix = (): string => {
 window.addEventListener('storage', ev => {
     const { key, newValue } = ev;
     if (key) {
-        eventListeners[key]?.forEach(cb => cb(newValue));
+        eventListeners[key]?.forEach(cb => {
+            cb(newValue);
+        });
     }
 });
 
@@ -42,7 +44,7 @@ const getAll = (): Record<string, string> => {
     let count = 0;
     while (count < window.localStorage.length) {
         const key = window.localStorage.key(count);
-        if (key?.startsWith(prefix + '__')) {
+        if (key?.startsWith(`${prefix}__`)) {
             const value = window.localStorage.getItem(key);
             if (value) store[key] = value;
         }
@@ -68,7 +70,7 @@ const clear = () => {
     let count = 0;
     while (count < window.localStorage.length) {
         const key = window.localStorage.key(count);
-        if (key?.startsWith(prefix + '__')) {
+        if (key?.startsWith(`${prefix}__`)) {
             window.localStorage.removeItem(key);
             logger.info(`Removed item ${key}`);
         } else {

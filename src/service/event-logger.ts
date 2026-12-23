@@ -1,5 +1,5 @@
-import config from './config';
 import { RmgEnv } from '../util/rmg-types';
+import config from './config';
 import logger from './logger';
 
 declare global {
@@ -16,17 +16,16 @@ const installGtag = () => {
     document.head.append(script);
 };
 
-function gtag(...args: unknown[]) {
-    if (config.getEnvironment() !== RmgEnv.DEV) {
-        // eslint-disable-next-line prefer-rest-params
-        return window.dataLayer.push(arguments);
-    } else {
+function gtag(...args: unknown[]): void {
+    if (config.getEnvironment() === RmgEnv.DEV) {
         logger.info('Not going to send event in DEV environment', args);
+        return;
     }
+
+    window.dataLayer.push(args);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const customEvent = (type: string, data: Record<string, any> = {}) => {
+const customEvent = (type: string, data: Record<string, unknown> = {}) => {
     gtag('event', type, data);
 };
 

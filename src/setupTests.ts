@@ -24,11 +24,11 @@ export class MockFontFace {
 
         if (this.family === 'Remote') {
             this.status = 'error';
-            this.loadingRejecter!('NetworkError');
+            this.loadingRejecter?.('NetworkError');
         } else {
             setTimeout(() => {
                 this.status = 'loaded';
-                this.loadingResolver!(this);
+                this.loadingResolver?.(this);
             }, 100);
         }
         return this.loadingPromise;

@@ -9,7 +9,9 @@ try {
     channel = new BroadcastChannel(RMG_RUNTIME_CHANNEL_NAME);
     channel.onmessage = ev => {
         const { event, data, frameId } = ev.data;
-        eventListeners[event]?.forEach(cb => cb(data as never, frameId));
+        eventListeners[event]?.forEach(cb => {
+            cb(data as never, frameId);
+        });
     };
 } catch (e) {
     logger.warn('Failed to initiate broadcast channel. Some features may be unavailable.', e);

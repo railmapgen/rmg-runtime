@@ -1,17 +1,17 @@
-import config from './service/config';
-import eventLogger from './service/event-logger';
-import frame from './service/frame';
-import channel from './service/channel';
-import settings from './service/settings';
 import benchmark from './service/benchmark';
-import storage from './service/storage';
-import * as i18n from './service/i18n';
+import channel from './service/channel';
+import config from './service/config';
+import download from './service/download';
+import eventLogger from './service/event-logger';
 import fonts from './service/fonts';
-import searchEngine from './service/search-engine';
+import frame from './service/frame';
+import * as i18n from './service/i18n';
 import fancyLogger from './service/logger';
 import notifications from './service/notifications';
+import searchEngine from './service/search-engine';
+import settings from './service/settings';
+import storage from './service/storage';
 import tauri from './service/tauri';
-import download from './service/download';
 import { waitForMs } from './util';
 
 let initialised = false;

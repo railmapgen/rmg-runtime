@@ -1,6 +1,7 @@
 // DO NOT IMPORT config.ts
-import { hashCode, intToRGB } from '../util/util.ts';
+
 import { UNKNOWN_COMPONENT } from '../util/constant.ts';
+import { hashCode, intToRGB } from '../util/util.ts';
 
 let componentName = UNKNOWN_COMPONENT;
 let componentRGB: string = intToRGB(hashCode(UNKNOWN_COMPONENT));

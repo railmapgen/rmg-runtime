@@ -1,7 +1,7 @@
+import type { RMNotification } from '../util/rmg-types';
+import type { ChannelEventHandler } from '../util/types';
 import channel from './channel';
 import config from './config';
-import { ChannelEventHandler } from '../util/types';
-import { RMNotification } from '../util/rmg-types';
 
 const NEW_NOTIFICATION = 'NEW_NOTIFICATION';
 

@@ -1,15 +1,14 @@
-import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import 'global-jsdom/register';
-import { createFontService } from './fonts.ts';
-import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
-import logger from './logger.ts';
 import { MockFontFace } from '../setupTests.ts';
+import { RMG_RUNTIME_CHANNEL_NAME } from './channel.ts';
+import { createFontService } from './fonts.ts';
+import logger from './logger.ts';
 
 globalThis.FontFace = MockFontFace as unknown as typeof FontFace;
 if (!document.fonts) {
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
+    // @ts-expect-error
     document.fonts = {
         add: () => {},
         delete: () => {},
@@ -150,7 +149,7 @@ describe('Fonts', () => {
 
         const failed = result.configs[0].font as unknown as MockFontFace;
         failed.status = 'error';
-        failed.loadingRejecter!('NetworkError');
+        failed.loadingRejecter?.('NetworkError');
         await t.waitFor(() => assert.equal(warn.mock.callCount(), 1));
     });
 
@@ -188,8 +187,8 @@ describe('Fonts', () => {
         await fonts.getFontCSS('OnDemand');
         assert.equal(warn.mock.callCount(), 0);
 
-        (result!.configs[1].font as unknown as MockFontFace).status = 'loading';
-        (result!.configs[2].font as unknown as MockFontFace).status = 'error';
+        (result?.configs[1].font as unknown as MockFontFace).status = 'loading';
+        (result?.configs[2].font as unknown as MockFontFace).status = 'error';
         await fonts.getFontCSS('OnDemand');
         assert.equal(warn.mock.callCount(), 1);
     });

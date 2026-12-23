@@ -1,8 +1,8 @@
-import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
 import 'global-jsdom/register';
-import config from './config.ts';
 import { waitForMs } from '../util/util.ts';
+import config from './config.ts';
 
 const successFetchResponse = {
     ok: true,

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import 'global-jsdom/register';
 import config from './config.ts';
 import storage from './storage.ts';

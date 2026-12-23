@@ -1,4 +1,4 @@
-import { RmgEnv, RmgInstance } from './rmg-types.ts';
+import type { RmgEnv, RmgInstance } from './rmg-types.ts';
 
 export interface RmgRuntimeInfoConfig {
     component: string;

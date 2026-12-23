@@ -1,5 +1,5 @@
+import type { ChannelEventHandler } from '../util/types';
 import channel from './channel';
-import { ChannelEventHandler } from '../util/types';
 import logger from './logger';
 
 const TOGGLE_NAV_MENU = 'TOGGLE_NAV_MENU';

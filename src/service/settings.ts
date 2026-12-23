@@ -1,10 +1,10 @@
-import channel from './channel';
-import { ChannelEventHandler } from '../util/types';
 import {
     RMG_RUNTIME_ALLOW_ANALYTICS_KEY,
     RMG_RUNTIME_COLOUR_MODE_KEY,
     RMG_RUNTIME_LANGUAGE_KEY,
 } from '../util/constant';
+import type { ChannelEventHandler } from '../util/types';
+import channel from './channel';
 import eventLogger from './event-logger';
 
 const SET_LANGUAGE = 'SET_LANGUAGE';
