@@ -26,8 +26,18 @@ function gtag(...args: unknown[]): void {
     window.dataLayer.push(arguments);
 }
 
+export type UserPropertyValue = string | number | boolean | null;
+
 const customEvent = (type: string, data: Record<string, unknown> = {}) => {
     gtag('event', type, data);
+};
+
+const setUserId = (userId: string | null) => {
+    gtag('set', { user_id: userId });
+};
+
+const setUserProperties = (properties: Record<string, UserPropertyValue>) => {
+    gtag('set', 'user_properties', properties);
 };
 
 const init = () => {
@@ -42,4 +52,4 @@ const init = () => {
     });
 };
 
-export default { init, customEvent };
+export default { init, customEvent, setUserId, setUserProperties };
