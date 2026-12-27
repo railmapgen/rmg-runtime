@@ -22,7 +22,8 @@ function gtag(...args: unknown[]): void {
         return;
     }
 
-    window.dataLayer.push(args);
+    // biome-ignore lint/complexity/noArguments: gtag.js requires pushing the native Arguments object
+    window.dataLayer.push(arguments);
 }
 
 const customEvent = (type: string, data: Record<string, unknown> = {}) => {
