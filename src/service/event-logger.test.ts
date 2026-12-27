@@ -29,10 +29,39 @@ describe('EventLogger', () => {
         ]);
     });
 
+    it('Can set user ID and user properties in non-DEV environments', () => {
+        mock.method(config, 'getEnvironment', () => RmgEnv.PRD);
+
+        eventLogger.setUserId('hashed-user-1');
+        eventLogger.setUserId(null);
+        eventLogger.setUserProperties({
+            account_state: 'subscriber',
+            subscription_tier: 'ultimate',
+        });
+
+        assert.equal(window.dataLayer.length, 3);
+        for (const entry of window.dataLayer) {
+            assert.equal(Object.prototype.toString.call(entry), '[object Arguments]');
+            assert.equal(Array.isArray(entry), false);
+        }
+        assert.deepEqual(Array.from(window.dataLayer[0] as ArrayLike<unknown>), ['set', { user_id: 'hashed-user-1' }]);
+        assert.deepEqual(Array.from(window.dataLayer[1] as ArrayLike<unknown>), ['set', { user_id: null }]);
+        assert.deepEqual(Array.from(window.dataLayer[2] as ArrayLike<unknown>), [
+            'set',
+            'user_properties',
+            {
+                account_state: 'subscriber',
+                subscription_tier: 'ultimate',
+            },
+        ]);
+    });
+
     it('Does not push to dataLayer in DEV environment', () => {
         mock.method(config, 'getEnvironment', () => RmgEnv.DEV);
 
         eventLogger.customEvent('TEST_EVENT', { foo: 'bar' });
+        eventLogger.setUserId('hashed-user-1');
+        eventLogger.setUserProperties({ account_state: 'free', subscription_tier: 'none' });
 
         assert.equal(window.dataLayer.length, 0);
     });
